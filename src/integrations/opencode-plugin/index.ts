@@ -267,7 +267,7 @@ export const ClaudeMemPlugin = async (ctx: OpenCodePluginContext) => {
             return "claude-mem worker is not running. Start it with: npx claude-mem start";
           }
 
-          let data: any;
+          let data: { content?: Array<{ type?: string; text?: string }> };
           try {
             data = JSON.parse(text);
           } catch (error: unknown) {
@@ -275,19 +275,18 @@ export const ClaudeMemPlugin = async (ctx: OpenCodePluginContext) => {
             return "Failed to parse search results.";
           }
 
-          const items = Array.isArray(data.items) ? data.items : [];
-          if (items.length === 0) {
+          const resultText = (data.content ?? [])
+            .filter((block): block is { type: string; text: string } =>
+              !!block && block.type === "text" && typeof block.text === "string")
+            .map((block) => block.text)
+            .join("\n")
+            .trim();
+
+          if (!resultText) {
             return `No results found for "${query}".`;
           }
 
-          return items
-            .slice(0, 10)
-            .map((item: Record<string, unknown>, index: number) => {
-              const title = String(item.title || item.subtitle || "Untitled");
-              const project = item.project ? ` [${String(item.project)}]` : "";
-              return `${index + 1}. ${title}${project}`;
-            })
-            .join("\n");
+          return resultText;
         },
       } satisfies ToolDefinition,
     },
